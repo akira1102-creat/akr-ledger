@@ -24,8 +24,6 @@ import {
   DEFAULT_ENTRY_SECTION_ORDER,
   DEFAULT_ENTRY_SECTION_VISIBILITY,
   getMostUsedCategories,
-  getQuickTemplateGridClass,
-  HOME_QUICK_TEMPLATE_LIMIT,
   incrementCategoryUsage,
   MAX_QUICK_TEMPLATES,
   normalizeEntrySectionOrder,
@@ -33,6 +31,8 @@ import {
   PAYMENT_METHODS,
   reorderEntrySections,
 } from "./ledgerExperience";
+import { Glass, GlassSystemProvider } from "open-glass-ui";
+import "open-glass-ui/styles.css";
 import "./styles.css";
 
 /* ===================== 常數 ===================== */
@@ -995,7 +995,7 @@ const TAB_ICONS = {
 };
 function TabBtn({active, onClick, iconKey, label}) {
   return (
-    <button onClick={onClick} className="tab-btn flex flex-col items-center justify-center gap-0.5">
+    <button onClick={onClick} aria-current={active?"page":undefined} className={`tab-btn flex flex-col items-center justify-center gap-0.5 ${active?"tab-btn-active":""}`}>
       <div className={`transition-colors ${active?"text-[color:var(--brand)]":"text-gray-400"}`}>{TAB_ICONS[iconKey]}</div>
       <div className={`text-[10px] font-medium transition-colors ${active?"text-[color:var(--brand)]":"text-gray-400"}`}>{label}</div>
     </button>
@@ -1239,10 +1239,6 @@ function App() {
     setTabDir(TAB_ORDER.indexOf(newTab)>TAB_ORDER.indexOf(cur)?1:-1);
     setTab(newTab);
   }, []);
-  const openQuickTemplateSettings = useCallback(() => {
-    setSettingsTabRequest("quick");
-    changeTab("set");
-  }, [changeTab]);
   const clearSettingsTabRequest = useCallback(() => setSettingsTabRequest(null), []);
   const [mountedTabs, setMountedTabs] = useState(()=>new Set([tab]));
   useEffect(()=>{ setMountedTabs(prev=>{ const s=new Set(prev); s.add(tab); return s; }); },[tab]);
@@ -1570,8 +1566,8 @@ function App() {
   }, []);
 
   return (
-    <div className="min-h-screen">
-      <header className="safe-top sticky top-0 z-20 bg-white border-b border-gray-100">
+    <div className="min-h-screen ledger-shell">
+      <header className="safe-top sticky top-0 z-20 ledger-header">
         {/* ── Sync status bar ── */}
         {(()=>{
           const fbOn  = !!fbDrive.fbUser;
@@ -1616,14 +1612,14 @@ function App() {
         )}
       </header>
 
-      <main className="safe-bottom" style={{overflow:"hidden"}} {...useSwipeNav({onBack: handleBack})}>
+      <main className="safe-bottom ledger-content" style={{overflow:"hidden"}} {...useSwipeNav({onBack: handleBack})}>
         {["home","cal","chart","fun","set"].map(t=>(
           <div key={t}
             className={tab===t?(tabDir>0?"tab-slide-right":tabDir<0?"tab-slide-left":""):""}
             style={{display:tab===t?"":"none"}}>
             {mountedTabs.has(t)&&(
               <>
-                {t==="home"  && <HomeView store={store} rates={rates} base={base} entries={monthEntries} allEntries={store.entries} onQuickAdd={openAdd} onOpenQuickTemplates={openQuickTemplateSettings} onEdit={openEdit} onDelete={removeEntry} onCopy={openCopy} monthTotals={monthTotals} viewMonth={viewMonth}/>}
+                {t==="home"  && <HomeView store={store} rates={rates} base={base} entries={monthEntries} onEdit={openEdit} onDelete={removeEntry} onCopy={openCopy} monthTotals={monthTotals} viewMonth={viewMonth}/>}
                 {t==="cal"   && <CalendarView store={store} rates={rates} base={base} viewMonth={viewMonth} entries={monthEntries} onEdit={openEdit}/>}
                 {t==="chart" && <ChartView store={store} rates={rates} base={base} entries={monthEntries} allEntries={store.entries} viewMonth={viewMonth} onEdit={openEdit}/>}
                 {t==="fun"   && <FunView store={store}/>}
@@ -1634,19 +1630,20 @@ function App() {
         ))}
       </main>
 
-      <button onClick={()=>openAdd()} className="fixed right-5 bottom-24 w-14 h-14 rounded-full grid place-items-center active:scale-90 transition-transform duration-100" style={{background:"linear-gradient(135deg,var(--brand-from),var(--brand-to))",color:"white",boxShadow:"0 6px 24px var(--brand-glow)"}} aria-label="新增記帳">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" width="28" height="28"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-      </button>
-
-      <nav className="fixed bottom-0 inset-x-0 bg-white border-t border-gray-100 z-10">
-        <div className="grid grid-cols-5 h-16" style={{paddingBottom:"var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))"}}>
+      <div className="ledger-dock-wrap">
+        <Glass as="nav" aria-label="主導覽" material="frosted" className="ledger-dock">
+          <div className="grid grid-cols-5">
           <TabBtn active={tab==="home"}  onClick={()=>changeTab("home")}  iconKey="home"  label="首頁" />
           <TabBtn active={tab==="cal"}   onClick={()=>changeTab("cal")}   iconKey="cal"   label="月曆" />
           <TabBtn active={tab==="chart"} onClick={()=>changeTab("chart")} iconKey="chart" label="圖表" />
           <TabBtn active={tab==="fun"}   onClick={()=>changeTab("fun")}   iconKey="fun"   label="趣味" />
           <TabBtn active={tab==="set"}   onClick={()=>changeTab("set")}   iconKey="set"   label="設定" />
-        </div>
-      </nav>
+          </div>
+        </Glass>
+        <button onClick={()=>openAdd()} className="ledger-add-button" aria-label="新增記帳">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" width="27" height="27"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        </button>
+      </div>
 
       {entryOpen && (
         <EntryModal
@@ -1673,8 +1670,8 @@ function App() {
       {undoEntry && (
         <UndoToast onUndo={undoDelete} onDismiss={()=>setUndoEntry(null)}/>
       )}
-      {appError && (
-        <div className="fixed left-4 right-4 bottom-24 z-[70] bg-red-500 text-white rounded-xl shadow-lg px-4 py-3 text-sm">
+      {appError && !entryOpen && (
+        <div role="status" className="fixed left-4 right-4 bottom-24 z-[70] bg-red-500 text-white rounded-xl shadow-lg px-4 py-3 text-sm">
           {appError}
         </div>
       )}
@@ -1781,7 +1778,7 @@ function MiniDonut({topP,topCatMap,total,base,nd}) {
   );
 }
 
-function HomeView({store, rates, base, entries, allEntries, onQuickAdd, onOpenQuickTemplates, onEdit, onDelete, onCopy, monthTotals, viewMonth}) {
+function HomeView({store, rates, base, entries, onEdit, onDelete, onCopy, monthTotals, viewMonth}) {
   const nd = store.settings?.noDecimals||false;
 
   // 今日：每日午夜自動更新
@@ -1826,7 +1823,7 @@ function HomeView({store, rates, base, entries, allEntries, onQuickAdd, onOpenQu
   const weekBudget = tb > 0 ? (budgetInBalance ? tb + monthTotals.inc : tb) * 7 / daysInMonth : 0;
 
   const expCatMap = store.categories.expense.reduce((a,c)=>{a[c.id]=c;return a;},{});
-  const catMap = [...store.categories.expense,...store.categories.income].reduce((a,c)=>{a[c.id]=c;return a;},{});
+  const catMap = useMemo(()=>[...store.categories.expense,...store.categories.income].reduce((a,c)=>{a[c.id]=c;return a;},{}),[store.categories]);
 
   const topCatMap = useMemo(()=>{
     const map={};
@@ -1869,22 +1866,10 @@ function HomeView({store, rates, base, entries, allEntries, onQuickAdd, onOpenQu
   const hasMore=filteredGroups.length>visibleCount;
 
   const [ym1,ym2] = viewMonth.split("-");
-  const quickTemplates = useMemo(
-    ()=>buildQuickTemplates(allEntries, store.categories.expense, base, store.paymentMethods, store.quickTemplates),
-    [allEntries, store.categories.expense, base, store.paymentMethods, store.quickTemplates],
-  );
-  const [showAllQuickTemplates, setShowAllQuickTemplates] = useState(false);
-  const hasMoreQuickTemplates = quickTemplates.length > HOME_QUICK_TEMPLATE_LIMIT;
-  const visibleQuickTemplates = showAllQuickTemplates
-    ? quickTemplates
-    : quickTemplates.slice(0, HOME_QUICK_TEMPLATE_LIMIT);
-  useEffect(() => {
-    if (!hasMoreQuickTemplates) setShowAllQuickTemplates(false);
-  }, [hasMoreQuickTemplates]);
   const homeLayout = store.layout?.home || DEFAULT_LAYOUT.home;
   const renderHomeSection = (id) => {
     if (id==="monthly_summary") return (
-      <div key="monthly_summary" className="bg-white rounded-2xl shadow-sm p-4">
+      <Glass key="monthly_summary" material="regular" className="ledger-summary p-4">
         <div className="text-sm font-semibold mb-3">{ym1} 年 {ym2} 月 收支</div>
         <div className="flex items-center gap-3">
           <div className="flex-1 space-y-2 min-w-0">
@@ -1926,7 +1911,7 @@ function HomeView({store, rates, base, entries, allEntries, onQuickAdd, onOpenQu
             })}
           </div>
         )}
-      </div>
+      </Glass>
 
     );
     if (id==="expense_overview") return (
@@ -2049,38 +2034,6 @@ function HomeView({store, rates, base, entries, allEntries, onQuickAdd, onOpenQu
 
   return (
     <div className="px-3 pt-3 space-y-3">
-      <section className="quick-entry-card">
-        <div className="quick-template-card-header">
-          <div>
-            <div className="quick-entry-kicker">最快 3 秒完成</div>
-            <div className="text-lg font-bold mt-0.5">記低先，之後先整理</div>
-          </div>
-          <div className="quick-template-header-actions">
-            <button type="button" onClick={onOpenQuickTemplates} className="quick-template-edit-button" aria-label="編輯快速記帳模板">編輯</button>
-            <button type="button" onClick={()=>onQuickAdd()} className="quick-entry-button">＋ 快速記帳</button>
-          </div>
-        </div>
-        <div className={`quick-template-grid ${getQuickTemplateGridClass(visibleQuickTemplates.length, showAllQuickTemplates)}`}>
-          {visibleQuickTemplates.map((template,index)=>{
-            const category=store.categories.expense.find(item=>item.id===template.category) || {};
-            const method=(store.paymentMethods || PAYMENT_METHODS).find(item=>item.id===template.paymentMethod);
-            return (
-              <button key={`${template.category}-${index}`} onClick={()=>onQuickAdd(template)} className="quick-template">
-                <span className="quick-template-icon">{category.icon||"💸"}</span>
-                <span className="min-w-0 text-left">
-                  <span className="quick-template-name">{template.memo||category.name||"快速記帳"}</span>
-                  <span className="quick-template-meta">{fmt(template.amount,template.currency||base,nd)}{method?` · ${method.label}`:""}</span>
-                </span>
-              </button>
-            );
-          })}
-        </div>
-        {hasMoreQuickTemplates && (
-          <button type="button" onClick={()=>setShowAllQuickTemplates(value=>!value)} className="quick-template-more">
-            {showAllQuickTemplates ? "收起模板" : `更多模板（還有 ${quickTemplates.length - HOME_QUICK_TEMPLATE_LIMIT} 個）`}
-          </button>
-        )}
-      </section>
       {homeLayout.filter(item=>item.visible).map(item=>renderHomeSection(item.id))}
     </div>
   );
@@ -2774,7 +2727,7 @@ function QuickTemplateSettings({store, setStore}) {
   return (
     <div className="space-y-3">
       <div className="bg-white rounded-2xl shadow-sm p-4">
-        <div className="text-sm font-semibold">首頁快速記帳模板</div>
+        <div className="text-sm font-semibold">已儲存快速記帳模板</div>
         <div className="text-xs text-gray-400 mt-1">設定首頁最多 20 個固定按鈕；首頁預設顯示 5 個，按「更多」查看其餘模板。</div>
       </div>
       {draft.map((template, index) => (
@@ -2856,7 +2809,7 @@ function OtherView({store, setStore}) {
     }
   };
   const aboutRows = [
-    ["版本","v2.4.25",false],
+    ["版本","v2.4.26",false],
     ["製作者","AKiRa",true],
     ["技術","React · Capacitor",false],
     ["支援幣種","MOP · HKD · CNY · JPY · TWD",false],
@@ -3259,7 +3212,7 @@ function SettingsView({store, setStore, fbDrive, profiles, activeProfileId, onSw
   const menu = [
     {key:"account",icon:"👥", label:"帳本、用戶與同步", desc:"切換帳本、管理用戶、備份及雲端同步", bg:"#EEF2FF"},
     {key:"layout",icon:"📐", label:"頁面設定", desc:"調整各頁卡片順序、顯示及記帳選項", bg:"#F0F4FF"},
-    {key:"quick", icon:"⚡", label:"快速記帳模板", desc:"自訂首頁最多 20 個固定快速記帳按鈕",       bg:"#ECFEFF"},
+    {key:"quick", icon:"⚡", label:"快速記帳模板", desc:"管理已儲存模板（首頁不顯示）",       bg:"#ECFEFF"},
     {key:"cat",   icon:"🏷️", label:"分類管理",   desc:"編輯收支分類及付款方式",       bg:"#FFF0F3"},
     {key:"budget",icon:"💰", label:"預算設定",   desc:"設定月度總預算及各分類上限",   bg:"#F0FFF4"},
     {key:"basic", icon:"💱", label:"幣值設定",   desc:"基準幣值與匯率管理",           bg:"#FFFBEB"},
@@ -4043,21 +3996,8 @@ function EntryModal({entry, seed, store, base, rates, categoryUsage, onSave, onD
   const [memo, setMemo] = useState(initial.memo || "");
   const [paymentMethod, setPaymentMethod] = useState(initial.paymentMethod || "");
   const paymentMethods = store.paymentMethods || PAYMENT_METHODS;
-  const [calcOpen, setCalcOpen] = useState(!initial.amount);
+  const [calcOpen, setCalcOpen] = useState(false);
   const [calcExpr, setCalcExpr] = useState(initial.amount ? String(initial.amount) : "");
-  const [openEntryDetails, setOpenEntryDetails] = useState({date:true,note:true});
-  const [showAllCategories, setShowAllCategories] = useState(isEdit);
-  // 初始展開：新增時預設第一個主分類；編輯時還原子分類所屬的父分類
-  const [catTab, setCatTab] = useState(()=>{
-    if (!initial.category) {
-      const fp = (store.categories?.[initialType] || []).find(c=>!c.parentId);
-      return fp?.id || null;
-    }
-    const allCats=[...(store.categories.expense||[]),...(store.categories.income||[])];
-    const ec=allCats.find(c=>c.id===initial.category);
-    return ec?.parentId||null;
-  });
-
   useEffect(()=>{
     if(calcOpen) setLayer('calcPad', ()=>setCalcOpen(false));
     else clearLayer('calcPad');
@@ -4106,9 +4046,10 @@ function EntryModal({entry, seed, store, base, rates, categoryUsage, onSave, onD
   const convertedBase = amount ? toBase(parseFloat(amount)||0, currency, rates, base) : 0;
 
   const save = () => {
-    let v = parseFloat(amount);
-    if (!v || v<=0 || !category) return;
+    let v = calcOpen ? evalExpr(calcExpr) : Number(amount);
+    if (!Number.isFinite(v) || v<=0 || !category || !date) return;
     if (store.settings?.noDecimals) v = Math.trunc(v);
+    if (v<=0) return;
     const entryData = { id: entry?.id || Date.now()+"_"+Math.random().toString(36).slice(2), type, category, amount:v, currency, date, memo, paymentMethod };
     if (currency !== base) entryData.baseAmount = Math.round(toBase(v, currency, rates, base) * 10000) / 10000;
     else delete entryData.baseAmount;
@@ -4146,108 +4087,57 @@ function EntryModal({entry, seed, store, base, rates, categoryUsage, onSave, onD
       <>
         <div className="entry-section-heading">
           <div className="text-sm text-gray-500">分類</div>
-          <div className="flex items-center gap-2">
-            <button onClick={()=>setShowAllCategories(value=>!value)} className="text-xs font-semibold" style={{color:"var(--brand)"}}>
-              {showAllCategories?"收起":"全部分類"}
-            </button>
+          <div className="flex items-center gap-2 min-w-0">
+            <select aria-label="全部分類" value={category} onChange={event=>setCategory(event.target.value)} className="entry-category-select">
+              <option value="" disabled>全部分類</option>
+              {parentCats.map(parent=>{
+                const children=cats.filter(c=>c.parentId===parent.id);
+                return children.length
+                  ? <optgroup key={parent.id} label={parent.name}>{children.map(c=><option key={c.id} value={c.id}>{c.icon} {c.name}</option>)}</optgroup>
+                  : <option key={parent.id} value={parent.id}>{parent.icon} {parent.name}</option>;
+              })}
+            </select>
             <EntrySectionHandle label="分類" drag={drag}/>
           </div>
         </div>
         <div className="quick-category-grid">
           {quickCats.map(c=>(
-            <button key={c.id} onClick={()=>setCategory(c.id)}
+            <button key={c.id} type="button" aria-pressed={category===c.id} onClick={()=>setCategory(c.id)}
               className={`quick-category ${category===c.id?"quick-category-active":""}`}
               style={category===c.id?{"--category-color":c.color}:undefined}>
               <span>{c.icon}</span><span>{c.name}</span>
             </button>
           ))}
         </div>
-        {showAllCategories&&(
-          <div className="mt-3 flex rounded-2xl border border-gray-200 overflow-hidden" style={{minHeight:180}}>
-            <div className="w-2/5 border-r border-gray-100 bg-gray-50 overflow-y-auto no-scrollbar">
-              {parentCats.map(parent=>{
-                const children=cats.filter(c=>c.parentId===parent.id);
-                const highlight=catTab===parent.id;
-                return (
-                  <button key={parent.id} onClick={event=>{
-                    event.stopPropagation();
-                    setCatTab(parent.id);
-                    if(children.length===0) setCategory(parent.id);
-                  }}
-                    className={`w-full flex flex-col items-center gap-1 py-3 px-1 text-center transition-colors relative ${highlight?"bg-white":"bg-transparent"}`}>
-                    {highlight && <div className="absolute left-0 top-2 bottom-2 w-0.5 rounded-r" style={{background:parent.color}}/>}
-                    <div className="w-9 h-9 rounded-xl grid place-items-center text-xl" style={{background:parent.color+"33"}}>{parent.icon}</div>
-                    <span className="text-[10px] leading-tight text-gray-600 font-medium w-full truncate px-1" style={{fontWeight:highlight?700:400}}>{parent.name}</span>
-                  </button>
-                );
-              })}
-            </div>
-            <div className="flex-1 overflow-y-auto no-scrollbar p-2">
-              {!catTab&&<div className="flex items-center justify-center h-full text-xs text-gray-300">選擇左側分類</div>}
-              {catTab&&(()=>{
-                const children=cats.filter(c=>c.parentId===catTab);
-                if(!children.length) return <div className="flex items-center justify-center h-full text-xs text-gray-300">無子分類</div>;
-                return (
-                  <div className="grid grid-cols-2 gap-1.5">
-                    {children.map(c=>{
-                      const isSel=category===c.id;
-                      return (
-                        <button key={c.id} onClick={event=>{event.stopPropagation();setCategory(c.id);}}
-                          className={`flex flex-col items-center gap-1 py-2.5 px-1 rounded-xl transition-all text-center ${isSel?"":"bg-gray-50"}`}
-                          style={isSel?{background:c.color+"33",outline:`2px solid ${c.color}`}:{outline:"none"}}>
-                          <span className="text-xl">{c.icon}</span>
-                          <span className="text-[10px] leading-tight text-gray-600 font-medium truncate w-full px-1" style={{fontWeight:isSel?700:400}}>{c.name}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                );
-              })()}
-            </div>
-          </div>
-        )}
       </>
     );
 
     if (section.id === "date") return (
       <>
-        <div className="flex items-center gap-2">
-          <button onClick={()=>setOpenEntryDetails(value=>({...value,date:!value.date}))} className="more-details-button entry-details-button">
-            <span>日期</span><span>{openEntryDetails.date?"⌃":"⌄"}</span>
-          </button>
+        <div className="entry-section-heading">
+          <label htmlFor="entry-date" className="text-sm text-gray-500">日期</label>
           <EntrySectionHandle label="日期" drag={drag}/>
         </div>
-        {openEntryDetails.date&&(
-           <div className="detail-panel entry-date-panel mt-3">
-            <div className="flex gap-2 mb-2">
-              {[["今天",0],["昨天",1],["前天",2]].map(([label,days])=>{
-                const target=new Date(); target.setDate(target.getDate()-days); const value=toISO(target);
-                return <button key={label} onClick={()=>setDate(value)}
-                  className={`px-3 py-1 rounded-lg text-xs font-medium border transition-all ${date===value?"border-[color:var(--brand)] bg-[color:var(--brand-soft)] text-[color:var(--brand)]":"border-gray-200 text-gray-500"}`}>{label}</button>;
-              })}
-            </div>
-            <input type="date" value={date} onChange={event=>setDate(event.target.value)}
-              className="entry-date-input w-full min-w-0 max-w-full border border-gray-200 rounded-xl px-4 py-3 text-sm"
-              style={{boxSizing:"border-box"}}/>
-          </div>
-        )}
+        <div className="entry-date-row">
+          <input type="date" value={date} id="entry-date" onChange={event=>setDate(event.target.value)}
+            className="entry-date-input"/>
+          {[["今天",0],["昨天",1],["前天",2]].map(([label,days])=>{
+            const target=new Date(); target.setDate(target.getDate()-days); const value=toISO(target);
+            return <button type="button" key={label} onClick={()=>setDate(value)} aria-pressed={date===value}
+              className={`entry-date-shortcut ${date===value?"entry-date-active":""}`}>{label}</button>;
+          })}
+        </div>
       </>
     );
 
     return (
       <>
-        <div className="flex items-center gap-2">
-          <button onClick={()=>setOpenEntryDetails(value=>({...value,note:!value.note}))} className="more-details-button entry-details-button">
-            <span>備注</span><span>{openEntryDetails.note?"⌃":"⌄"}</span>
-          </button>
+        <div className="entry-section-heading">
+          <label htmlFor="entry-memo" className="text-sm text-gray-500">備注</label>
           <EntrySectionHandle label="備注" drag={drag}/>
         </div>
-        {openEntryDetails.note&&(
-          <div className="detail-panel mt-3">
-            <input ref={memoRef} type="text" value={memo} onChange={event=>setMemo(event.target.value)} placeholder="選填"
-              className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm"/>
-          </div>
-        )}
+        <input id="entry-memo" ref={memoRef} type="text" value={memo} onChange={event=>setMemo(event.target.value)} placeholder="選填"
+          className="entry-memo-input"/>
       </>
     );
   };
@@ -4258,41 +4148,42 @@ function EntryModal({entry, seed, store, base, rates, categoryUsage, onSave, onD
       confirmLabel="刪除" danger={true}
       onConfirm={()=>{ setDelConfirm(false); onDelete(entry.id); }}
       onCancel={()=>setDelConfirm(false)}/>
-    <div className={`fixed inset-0 z-40 bg-white flex flex-col sheet fullscreen-safe-top ${exiting?"sheet-exit":""}`}
+    <div className={`fixed inset-0 z-40 flex flex-col sheet fullscreen-safe-top entry-glass ${exiting?"sheet-exit":""}`}
       onClick={()=>setCalcOpen(false)}>
       {/* Header */}
-      <div className="px-4 py-4 flex items-center justify-between border-b border-gray-100 flex-shrink-0">
-        <button onClick={handleClose} className="text-sm text-gray-400">取消</button>
+      <div className="entry-glass-header">
+        <button onClick={handleClose} className="entry-cancel-button">取消</button>
         <div className="text-base font-semibold">{isEdit?"編輯記帳":seed?"快速記帳":"新增記帳"}</div>
-        <button onClick={save} className="text-sm font-semibold" style={{color:"var(--brand)"}}>確定</button>
+        <button onClick={save} className="entry-save-button">確定</button>
       </div>
 
-      <div ref={scrollRef} className="overflow-y-auto overflow-x-hidden flex-1 min-h-0 no-scrollbar px-4 py-3 space-y-4">
+      <div ref={scrollRef} className="entry-glass-body overflow-y-auto overflow-x-hidden flex-1 min-h-0 no-scrollbar">
         {/* 收支切換 */}
-        <div className="flex gap-2">
+        <div className="entry-type-control">
           {[["expense","支出","var(--expense)"],["income","收入","var(--income)"]].map(([t,l,c])=>(
-            <button key={t} onClick={()=>{ setType(t); setCategory(firstSelectableCategoryId(t)); const fp=store.categories[t].find(x=>!x.parentId); setCatTab(fp?.id||null); }}
-              className={`flex-1 py-2.5 rounded-xl text-sm font-semibold transition-all ${type===t?"text-white shadow-md":"bg-gray-100 text-gray-500"}`}
-              style={{background:type===t?c:undefined}}>{l}</button>
+            <button key={t} onClick={()=>{ setType(t); setCategory(firstSelectableCategoryId(t)); }}
+              aria-pressed={type===t} className={`entry-type-button ${type===t?"entry-type-active":""}`}
+              style={{"--type-color":c}}>{l}</button>
           ))}
         </div>
 
         {/* 金額 */}
-        <div className={`bg-gray-50 rounded-2xl p-4 overflow-hidden cursor-pointer ${calcOpen?"ring-2 ring-[color:var(--brand)]":""}`}
-          onClick={e=>{ e.stopPropagation(); setCalcExpr(amount||""); setCalcOpen(true); }}>
-          <div className="flex items-center gap-3 min-w-0">
-            <select value={currency} onChange={e=>{e.stopPropagation();setCurrency(e.target.value);}}
-              onClick={e=>e.stopPropagation()}
-              className="flex-shrink-0 bg-white border border-gray-200 rounded-xl px-3 py-2 text-sm font-medium">
+        <div className="entry-amount-card">
+          <div className="flex items-center gap-2 min-w-0">
+            <select aria-label="幣值" value={currency} onChange={event=>setCurrency(event.target.value)}
+              className="entry-currency">
               {CURRENCIES.map(c=><option key={c.code} value={c.code}>{c.code}</option>)}
             </select>
-            <div className="min-w-0 flex-1 text-right font-bold text-gray-800 select-none"
-              style={{fontSize: (calcOpen?calcExpr:amount).length > 10 ? "1.5rem" : (calcOpen?calcExpr:amount).length > 7 ? "2rem" : "1.875rem"}}>
-              {calcOpen ? (calcExpr||<span className="text-gray-300">0</span>) : (amount||<span className="text-gray-300">0.0</span>)}
-            </div>
+            <input aria-label="金額" type="text" inputMode="decimal" value={calcOpen?calcExpr:amount}
+              readOnly={calcOpen} onChange={event=>{const next=event.target.value.replace(/[^0-9.]/g,"");if(/^\d*\.?\d*$/.test(next))setAmount(next);}}
+              onClick={event=>event.stopPropagation()} placeholder="0.00"
+              className="entry-amount-input amount-font bg-transparent"/>
+            <button type="button" aria-label="計算機" className="entry-calc-button" onClick={event=>{event.stopPropagation();setCalcExpr(amount||"");setCalcOpen(value=>!value);}}>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><rect x="4" y="2" width="16" height="20" rx="3"/><path d="M8 7h8M8 12h2m4 0h2m-8 5h2m4 0h2"/></svg>
+            </button>
           </div>
           {currency!==base&&amount&&(
-            <div className="text-xs text-gray-400 text-right mt-1">≈ {fmt(convertedBase,base,store.settings?.noDecimals)}</div>
+            <div className="text-xs text-gray-500 text-right mt-1">≈ {fmt(convertedBase,base,store.settings?.noDecimals)}</div>
           )}
         </div>
 
@@ -4308,7 +4199,7 @@ function EntryModal({entry, seed, store, base, rates, categoryUsage, onSave, onD
             刪除此記錄
           </button>
         )}
-        <div className="h-4"/>
+
       </div>
       {calcOpen && <div onClick={e=>e.stopPropagation()}><CalcPad expr={calcExpr} onKey={handleCalcKey}/></div>}
     </div>
@@ -4319,7 +4210,17 @@ function EntryModal({entry, seed, store, base, rates, categoryUsage, onSave, onD
 /* ===================== 啟動 ===================== */
 const appRoot = globalThis.__qysReactRoot || createRoot(document.getElementById("root"));
 globalThis.__qysReactRoot = appRoot;
-appRoot.render(<App/>);
+function LedgerGlassRoot() {
+  const [appearance,setAppearance] = useState(()=>document.documentElement.classList.contains("dark")?"dark":"light");
+  useEffect(()=>{
+    const root = document.documentElement;
+    const observer = new MutationObserver(()=>setAppearance(root.classList.contains("dark")?"dark":"light"));
+    observer.observe(root,{attributes:true,attributeFilter:["class"]});
+    return ()=>observer.disconnect();
+  },[]);
+  return <GlassSystemProvider renderer="css" theme={{appearance}} toasts={false}><App/></GlassSystemProvider>;
+}
+appRoot.render(<LedgerGlassRoot/>);
 
 if (!isNative() && "serviceWorker" in navigator) {
   let refreshing = false;
