@@ -43,6 +43,7 @@ const CURRENCIES = [
   { code:"JPY", symbol:"¥" },
   { code:"TWD", symbol:"NT$" },
 ];
+const QUICK_CURRENCIES = ["MOP", "CNY", "TWD"];
 const DEFAULT_RATES = { MOP: 1, HKD: 1.03, CNY: 1.11, JPY: 0.055, TWD: 0.25 };
 
 const reportError = (scope, error, userMessage) => {
@@ -1598,7 +1599,7 @@ function App() {
             <div className="text-base font-bold">{tab==="set"?"設定":"趣味玩法"}</div>
           </div>
         ) : (
-          <div className="px-4 py-1.5 flex items-center justify-between">
+          <div className="ledger-month-picker px-4 py-1.5 flex items-center justify-between">
             <button onClick={()=>shiftMonth(setViewMonth,viewMonth,-1)} className="w-9 h-9 rounded-full active:bg-gray-100 text-gray-400 flex items-center justify-center">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="18" height="18"><polyline points="15 18 9 12 15 6"/></svg>
             </button>
@@ -1870,25 +1871,25 @@ function HomeView({store, rates, base, entries, onEdit, onDelete, onCopy, monthT
   const renderHomeSection = (id) => {
     if (id==="monthly_summary") return (
       <Glass key="monthly_summary" material="regular" className="ledger-summary p-4">
-        <div className="text-sm font-semibold mb-3">{ym1} 年 {ym2} 月 收支</div>
-        <div className="flex items-center gap-3">
-          <div className="flex-1 space-y-2 min-w-0">
-            <div className="flex justify-between items-center">
-              <span className="text-xs text-gray-400">收入</span>
-              <AnimatedAmount value={fmt(monthTotals.inc,base,nd)} className="text-sm font-semibold amount-font" style={{color:"var(--income)"}}/>
+        <div className="ledger-summary-heading">{ym1} 年 {ym2} 月 收支</div>
+        <div className="ledger-summary-grid">
+          <div className="ledger-summary-figures">
+            <div className="ledger-balance">
+              <span>結餘</span>
+              <AnimatedAmount value={(monthTotals.net<0?"−":"")+fmt(monthTotals.net,base,nd)} className={`ledger-balance-value amount-font ${monthTotals.net<0?"text-[color:var(--expense)]":""}`}/>
             </div>
-            <div className="flex justify-between items-center">
-              <span className="text-xs text-gray-400">支出</span>
-              <AnimatedAmount value={fmt(monthTotals.exp,base,nd)} className="text-sm font-semibold amount-font" style={{color:"var(--expense)"}}/>
+            <div className="ledger-summary-row">
+              <span>收入</span>
+              <AnimatedAmount value={fmt(monthTotals.inc,base,nd)} className="ledger-summary-amount amount-font" style={{color:"var(--income)"}}/>
             </div>
-            <div className="flex justify-between items-center border-t border-gray-100 pt-2">
-              <span className="text-sm font-bold">結餘</span>
-              <AnimatedAmount value={(monthTotals.net<0?"−":"")+fmt(monthTotals.net,base,nd)} className={`text-base font-bold amount-font ${monthTotals.net>=0?"text-gray-800":"text-[color:var(--expense)]"}`}/>
+            <div className="ledger-summary-row">
+              <span>支出</span>
+              <AnimatedAmount value={fmt(monthTotals.exp,base,nd)} className="ledger-summary-amount amount-font" style={{color:"var(--expense)"}}/>
             </div>
           </div>
           {(()=>{
             const total=Object.values(topCatMap).reduce((a,b)=>a+b,0);
-            if(!total) return <div className="w-36 h-36 rounded-full bg-gray-100 grid place-items-center text-gray-400 text-xs flex-shrink-0">無支出</div>;
+            if(!total) return <div className="ledger-empty-ring">無支出</div>;
             const topP=store.categories.expense.filter(c=>!c.parentId&&(topCatMap[c.id]||0)>0);
             return <MiniDonut topP={topP} topCatMap={topCatMap} total={total} base={base} nd={nd}/>;
           })()}
@@ -2809,7 +2810,7 @@ function OtherView({store, setStore}) {
     }
   };
   const aboutRows = [
-    ["版本","v2.4.26",false],
+    ["版本","v2.4.27",false],
     ["製作者","AKiRa",true],
     ["技術","React · Capacitor",false],
     ["支援幣種","MOP · HKD · CNY · JPY · TWD",false],
@@ -4169,11 +4170,19 @@ function EntryModal({entry, seed, store, base, rates, categoryUsage, onSave, onD
 
         {/* 金額 */}
         <div className="entry-amount-card">
-          <div className="flex items-center gap-2 min-w-0">
-            <select aria-label="幣值" value={currency} onChange={event=>setCurrency(event.target.value)}
-              className="entry-currency">
-              {CURRENCIES.map(c=><option key={c.code} value={c.code}>{c.code}</option>)}
+          <div role="group" aria-label="常用幣值" className="entry-currency-picker" onClick={event=>event.stopPropagation()}>
+            {QUICK_CURRENCIES.map(code=>(
+              <button type="button" key={code} aria-pressed={currency===code} onClick={()=>setCurrency(code)}
+                className={`currency-shortcut ${currency===code?"currency-shortcut-active":""}`}>{code}</button>
+            ))}
+            <select aria-label="其他幣值" value={QUICK_CURRENCIES.includes(currency)?"":currency}
+              onChange={event=>{if(event.target.value)setCurrency(event.target.value);}}
+              className={`currency-other ${QUICK_CURRENCIES.includes(currency)?"":"currency-shortcut-active"}`}>
+              <option value="" disabled>其他</option>
+              {CURRENCIES.filter(c=>!QUICK_CURRENCIES.includes(c.code)).map(c=><option key={c.code} value={c.code}>{c.code}</option>)}
             </select>
+          </div>
+          <div className="entry-amount-row flex items-center gap-2 min-w-0">
             <input aria-label="金額" type="text" inputMode="decimal" value={calcOpen?calcExpr:amount}
               readOnly={calcOpen} onChange={event=>{const next=event.target.value.replace(/[^0-9.]/g,"");if(/^\d*\.?\d*$/.test(next))setAmount(next);}}
               onClick={event=>event.stopPropagation()} placeholder="0.00"

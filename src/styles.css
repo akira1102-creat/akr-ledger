@@ -213,22 +213,22 @@
    and dock. Other surfaces use lightweight translucent fills so long ledgers
    stay responsive; native controls keep their original accessibility. */
 :root {
-  --ledger-ink: #18243b;
-  --ledger-muted: #52627a;
-  --ledger-glass: rgba(255,255,255,.67);
+  --ledger-ink: #1d1d1f;
+  --ledger-muted: #56565f;
+  --ledger-glass: rgba(255,255,255,.66);
   --ledger-control: rgba(255,255,255,.72);
-  --ledger-line: rgba(255,255,255,.94);
-  --ledger-shadow: 0 8px 26px rgba(40,71,127,.085), inset 0 1px 1px rgba(255,255,255,.85);
-  --ledger-backdrop: radial-gradient(ellipse at 8% 0%, #cbdff8 0%, transparent 49%), radial-gradient(ellipse at 98% 22%, #e6ddf8 0%, transparent 51%), linear-gradient(150deg,#e6edf8,#f5f7fc);
+  --ledger-line: rgba(255,255,255,.90);
+  --ledger-shadow: 0 5px 22px rgba(28,39,58,.055), inset 0 1px 1px rgba(255,255,255,.80);
+  --ledger-backdrop: radial-gradient(ellipse at 14% 0%, rgba(193,216,247,.72) 0%, transparent 43%), radial-gradient(ellipse at 96% 26%, rgba(229,221,247,.55) 0%, transparent 44%), linear-gradient(155deg,#f5f5f7,#edf1f7 52%,#f5f5f7);
 }
 html.dark {
-  --ledger-ink: #eef3ff;
-  --ledger-muted: #b9c6d9;
-  --ledger-glass: rgba(29,43,65,.89);
-  --ledger-control: rgba(40,58,82,.86);
-  --ledger-line: rgba(211,226,255,.17);
-  --ledger-shadow: 0 8px 28px rgba(0,0,0,.24), inset 0 1px 1px rgba(255,255,255,.085);
-  --ledger-backdrop: radial-gradient(ellipse at 8% 0%, #253b5d 0%, transparent 46%), radial-gradient(ellipse at 98% 20%, #302b51 0%, transparent 55%), linear-gradient(150deg,#101b2d,#141d2e);
+  --ledger-ink: #f5f5f7;
+  --ledger-muted: #b9bac4;
+  --ledger-glass: rgba(32,33,42,.86);
+  --ledger-control: rgba(53,55,66,.84);
+  --ledger-line: rgba(228,230,243,.16);
+  --ledger-shadow: 0 5px 22px rgba(0,0,0,.17), inset 0 1px 1px rgba(255,255,255,.085);
+  --ledger-backdrop: radial-gradient(ellipse at 12% 0%, #24354c 0%, transparent 43%), radial-gradient(ellipse at 96% 18%, #29283b 0%, transparent 50%), linear-gradient(150deg,#17171c,#14171e);
 }
 .ledger-shell,.entry-glass { color:var(--ledger-ink); background:var(--ledger-backdrop); }
 .ledger-shell { background-attachment:fixed; min-height:100dvh; }
@@ -315,4 +315,105 @@ html.dark .entry-glass input:not(.entry-amount-input),html.dark .entry-glass sel
 @media (prefers-reduced-transparency: reduce) {
   .ledger-header,.ledger-content .bg-white,.entry-glass .entry-section-card {background:#f7f9fd!important;backdrop-filter:none!important;}
   html.dark .ledger-header,html.dark .ledger-content .bg-white,html.dark .entry-glass .entry-section-card {background:#1f2937!important;}
+}
+
+/* Apple-inspired hierarchy: neutral canvases, one action accent, and readable
+   typography. Keep OpenGlass optical material for floating chrome and summary.
+   See DESIGN.md for the design rationale and compact layout constraints. */
+:root {
+  --income: #16824a;
+  --expense: #c52d36;
+  --brand: #c94376;
+  --brand-from: #ef79a2;
+  --brand-to: #c94376;
+  --brand-glow: rgba(201,67,118,.23);
+}
+html.accent-sky {
+  --brand: #0066cc;
+  --brand-from: #61a6f8;
+  --brand-to: #0066cc;
+  --brand-soft: #e6f0ff;
+  --brand-glow: rgba(0,102,204,.24);
+}
+html.dark {
+  --income: #69dc9a;
+  --expense: #ff777f;
+  --brand: #ff8db6;
+  --brand-from: #f18fb4;
+  --brand-to: #b83e71;
+}
+html.dark.accent-sky {
+  --brand: #65adff;
+  --brand-from: #62aaff;
+  --brand-to: #0066cc;
+  --brand-soft: rgba(41,151,255,.16);
+}
+html {color-scheme:light;}
+html.dark {color-scheme:dark;}
+body {
+  font-family: -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",system-ui,sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+.ledger-header {box-shadow:0 1px 0 rgba(29,29,31,.055);}
+.ledger-month-picker {max-width:760px;margin:auto;}
+.ledger-month-picker button:first-child,.ledger-month-picker button:last-child {
+  background:var(--ledger-control); border:1px solid var(--ledger-line); color:var(--ledger-muted);
+}
+.ledger-month-picker button:nth-child(2) {padding:7px 18px;border-radius:999px; font-weight:600;}
+.ledger-summary {border-radius:26px;overflow:hidden;}
+.ledger-summary-heading {font-size:14px;font-weight:600;color:var(--ledger-muted);margin-bottom:12px;}
+.ledger-summary-grid {display:grid;grid-template-columns:minmax(0,1fr) 138px;align-items:center;gap:8px;}
+.ledger-summary-figures {min-width:0;display:flex;flex-direction:column;gap:9px;}
+.ledger-balance {display:flex;flex-direction:column;gap:3px;margin-bottom:4px;min-width:0;}
+.ledger-balance > span:first-child {font-size:12px;color:var(--ledger-muted);font-weight:500;}
+.ledger-balance-value {font-size:clamp(20px,5.8vw,32px);line-height:1.14;font-weight:650;letter-spacing:-.038em;overflow-wrap:anywhere;max-width:100%;}
+.ledger-summary-row {display:flex;justify-content:space-between;gap:4px;align-items:baseline;}
+.ledger-summary-row > span:first-child {font-size:12px;color:var(--ledger-muted);white-space:nowrap;}
+.ledger-summary-amount {font-size:13px;line-height:1.25;font-weight:650;text-align:right;overflow-wrap:anywhere;min-width:0;}
+.ledger-empty-ring {width:112px;height:112px;border-radius:50%;border:16px solid rgba(129,139,157,.14);display:grid;place-items:center;font-size:12px;color:var(--ledger-muted);justify-self:center;}
+.ledger-dock {box-shadow:0 8px 24px rgba(33,49,75,.10),inset 0 1px 2px rgba(255,255,255,.75);}
+.ledger-dock .tab-btn-active {background:color-mix(in srgb,var(--brand) 12%,var(--ledger-control));box-shadow:inset 0 1px 1px rgba(255,255,255,.75),0 2px 9px rgba(29,29,31,.08);}
+.ledger-add-button,.entry-save-button {box-shadow:0 5px 16px var(--brand-glow),inset 0 1px 2px rgba(255,255,255,.75);}
+.entry-glass-header {letter-spacing:-.015em;}
+.entry-glass .entry-section-heading {color:var(--ledger-muted);}
+.entry-glass .entry-section-heading .text-gray-500 {color:var(--ledger-muted);}
+.entry-glass .entry-section-heading label,.entry-glass .entry-section-heading > div:first-child {font-weight:600;}
+.entry-glass .quick-category {font-weight:600;}
+.entry-glass .quick-category-active {box-shadow:inset 0 1px 2px rgba(255,255,255,.45);}
+.entry-glass .entry-type-active {background:color-mix(in srgb,var(--type-color) 10%,var(--ledger-control));}
+.entry-glass .entry-currency,.entry-glass .entry-category-select {font-weight:600;}
+.entry-glass .entry-memo-input::placeholder,.entry-amount-input::placeholder {color:var(--ledger-muted);opacity:.65;}
+.entry-glass .entry-section-handle {opacity:.75;}
+.entry-glass .entry-section-handle:active {opacity:1;}
+@media(max-width:350px) {
+  .ledger-summary-grid {grid-template-columns:minmax(0,1fr) 124px;gap:4px;}
+  .ledger-summary-grid > div:last-child {max-width:124px;}
+}
+
+/* One-tap currency switch, with the uncommon currencies still accessible. */
+.entry-currency-picker {
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(58px,.86fr);
+  gap:4px;padding:3px;border-radius:999px;background:var(--ledger-control);border:1px solid var(--ledger-line);
+}
+.currency-shortcut,.currency-other {
+  min-width:0;min-height:34px;border-radius:999px;font-size:13px;font-weight:650;
+  color:var(--ledger-muted);border:1px solid transparent;background:transparent;
+}
+.currency-other {padding:0 5px;text-align:center;}
+.currency-shortcut-active {
+  background:var(--ledger-glass);color:var(--brand);border-color:color-mix(in srgb,var(--brand) 32%,var(--ledger-line));
+  box-shadow:inset 0 1px 2px rgba(255,255,255,.6),0 2px 7px rgba(29,29,31,.07);
+}
+html.dark .entry-glass .currency-other {background:transparent!important;color:var(--ledger-muted)!important;}
+html.dark .entry-glass .currency-other.currency-shortcut-active {background:var(--ledger-glass)!important;color:var(--brand)!important;}
+.entry-amount-row {margin-top:3px;}
+@media(max-height:720px) {
+  .entry-amount-card {padding:5px 8px;}
+  .currency-shortcut,.currency-other {min-height:30px;}
+  .entry-amount-row {margin-top:1px;}
+}
+
+@media(max-height:720px) {
+  .entry-glass-body {gap:5px;padding:5px 12px 4px;}
+  .entry-glass .entry-section-card {padding:5px 8px;}
 }

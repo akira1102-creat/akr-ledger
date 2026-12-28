@@ -20,3 +20,17 @@ test("Liquid Glass 導覽與新增表單使用獨立樣式", () => {
   assert.match(entry, /entry-glass/);
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
 });
+
+test("Apple-inspired monthly balance remains distinct from income and expenses", () => {
+  assert.match(home, /className="ledger-balance"/);
+  assert.match(home, /ledger-balance-value/);
+  assert.match(css, /\.ledger-summary-grid/);
+  assert.match(css, /--brand: #0066cc/);
+});
+
+test("Common currencies can be selected directly without opening a dropdown", () => {
+  assert.match(src, /QUICK_CURRENCIES = \["MOP", "CNY", "TWD"\]/);
+  assert.match(entry, /QUICK_CURRENCIES.map\(code=>\(/);
+  assert.match(entry, /onClick=\{\(\)=>setCurrency\(code\)\}/);
+  assert.match(entry, /CURRENCIES.filter\(c=>!QUICK_CURRENCIES.includes\(c.code\)\)/);
+});
