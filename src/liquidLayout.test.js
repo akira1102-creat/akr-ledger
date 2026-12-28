@@ -12,7 +12,7 @@ test("首頁沒有快速記帳卡，但仍保留原有卡片順序", () => {
 test("日期與備注直接顯示，預設不展開計算盤", () => {
   assert.doesNotMatch(entry, /openEntryDetails|setOpenEntryDetails/);
   assert.match(entry, /<input type="date" value=\{date\}/);
-  assert.match(entry, /value=\{memo\}/);
+  assert.match(entry, /defaultValue=\{memoDraftRef.current\}/);
   assert.match(entry, /\[calcOpen, setCalcOpen\] = useState\(false\)/);
 });
 test("Liquid Glass 導覽與新增表單使用獨立樣式", () => {
@@ -33,4 +33,12 @@ test("Common currencies can be selected directly without opening a dropdown", ()
   assert.match(entry, /QUICK_CURRENCIES.map\(code=>\(/);
   assert.match(entry, /onClick=\{\(\)=>setCurrency\(code\)\}/);
   assert.match(entry, /CURRENCIES.filter\(c=>!QUICK_CURRENCIES.includes\(c.code\)\)/);
+});
+
+
+test("備注保留原生輸入法草稿並於儲存時讀取實際欄位", () => {
+  assert.match(entry, /defaultValue=\{memoDraftRef.current\}/);
+  assert.match(entry, /memoRef.current\?\.value \?\? memoDraftRef.current/);
+  assert.match(entry, /onCompositionEnd=/);
+  assert.match(entry, /visualViewport/);
 });

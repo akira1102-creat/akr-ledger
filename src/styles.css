@@ -264,7 +264,7 @@ html.dark .ledger-content .bg-white.rounded-2xl,html.dark .ledger-content .bg-wh
 .ledger-add-button {width:60px;height:60px;flex:none;border-radius:50%;display:grid;place-items:center;}
 .ledger-add-button:active,.entry-save-button:active { transform:scale(.94); }
 .safe-bottom {padding-bottom:calc(94px + var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)));}
-.entry-glass {height:100dvh; padding-bottom:var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px));}
+.entry-glass {height:var(--entry-viewport-height,100dvh); top:var(--entry-viewport-top,0px); bottom:auto; padding-bottom:var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px));}
 .entry-glass-header {
   display:flex; align-items:center; justify-content:space-between; flex:none;
   padding:8px 14px; min-height:54px; background:var(--ledger-glass); border-bottom:1px solid var(--ledger-line);
@@ -417,3 +417,6 @@ html.dark .entry-glass .currency-other.currency-shortcut-active {background:var(
   .entry-glass-body {gap:5px;padding:5px 12px 4px;}
   .entry-glass .entry-section-card {padding:5px 8px;}
 }
+
+/* Allow native text selection and keep mobile IME focus independent of card gestures. */
+.entry-memo-input {user-select:text;-webkit-user-select:text;touch-action:manipulation;scroll-margin-bottom:12px;}

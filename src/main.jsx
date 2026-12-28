@@ -2810,7 +2810,7 @@ function OtherView({store, setStore}) {
     }
   };
   const aboutRows = [
-    ["版本","v2.4.27",false],
+    ["版本","v2.4.28",false],
     ["製作者","AKiRa",true],
     ["技術","React · Capacitor",false],
     ["支援幣種","MOP · HKD · CNY · JPY · TWD",false],
@@ -3994,7 +3994,8 @@ function EntryModal({entry, seed, store, base, rates, categoryUsage, onSave, onD
   const [amount, setAmount] = useState(initial.amount ? String(initial.amount) : "");
   const [currency, setCurrency] = useState(initial.currency || base);
   const [date, setDate] = useState(initial.date || today);
-  const [memo, setMemo] = useState(initial.memo || "");
+  // Keep the native IME draft independent of React renders (e.g. sync/rate updates).
+  const memoDraftRef = useRef(initial.memo || "");
   const [paymentMethod, setPaymentMethod] = useState(initial.paymentMethod || "");
   const paymentMethods = store.paymentMethods || PAYMENT_METHODS;
   const [calcOpen, setCalcOpen] = useState(false);
@@ -4005,6 +4006,50 @@ function EntryModal({entry, seed, store, base, rates, categoryUsage, onSave, onD
   },[calcOpen]);
   const memoRef = useRef(null);
   const scrollRef = useRef(null);
+  const entryModalRef = useRef(null);
+
+  // Keep the focused field above a mobile soft keyboard, even when the
+  // keyboard shrinks only the visual viewport (Android PWA / iOS Safari).
+  useEffect(()=>{
+    const modal=entryModalRef.current;
+    const viewport=window.visualViewport;
+    if(!modal) return;
+    let frame=0;
+    const update=()=>{
+      cancelAnimationFrame(frame);
+      frame=requestAnimationFrame(()=>{
+        const field=document.activeElement;
+        const editing=modal.contains(field)&&field?.matches('input[type="text"],textarea');
+        if(editing&&viewport&&viewport.height<window.innerHeight-48){
+          modal.style.setProperty("--entry-viewport-height",viewport.height+"px");
+          modal.style.setProperty("--entry-viewport-top",viewport.offsetTop+"px");
+        }else{
+          modal.style.removeProperty("--entry-viewport-height");
+          modal.style.removeProperty("--entry-viewport-top");
+        }
+        if(!editing||!scrollRef.current)return;
+        const body=scrollRef.current;
+        const fieldRect=field.getBoundingClientRect();
+        const bodyRect=body.getBoundingClientRect();
+        const bottom=Math.min(bodyRect.bottom,viewport?viewport.offsetTop+viewport.height:window.innerHeight);
+        if(fieldRect.bottom>bottom-8) body.scrollTop+=fieldRect.bottom-bottom+8;
+        else if(fieldRect.top<bodyRect.top+8) body.scrollTop-=bodyRect.top+8-fieldRect.top;
+      });
+    };
+    modal.addEventListener("focusin", update);
+    modal.addEventListener("focusout", update);
+    window.addEventListener("resize",update);
+    viewport?.addEventListener("resize",update);
+    viewport?.addEventListener("scroll",update);
+    return ()=>{
+      cancelAnimationFrame(frame);
+      modal.removeEventListener("focusin",update);
+      modal.removeEventListener("focusout",update);
+      window.removeEventListener("resize",update);
+      viewport?.removeEventListener("resize",update);
+      viewport?.removeEventListener("scroll",update);
+    };
+  },[]);
 
   const handleCalcKey = (key) => {
     if(key==="AC"){ setCalcExpr(""); setAmount(""); return; }
@@ -4051,6 +4096,7 @@ function EntryModal({entry, seed, store, base, rates, categoryUsage, onSave, onD
     if (!Number.isFinite(v) || v<=0 || !category || !date) return;
     if (store.settings?.noDecimals) v = Math.trunc(v);
     if (v<=0) return;
+    const memo = memoRef.current?.value ?? memoDraftRef.current;
     const entryData = { id: entry?.id || Date.now()+"_"+Math.random().toString(36).slice(2), type, category, amount:v, currency, date, memo, paymentMethod };
     if (currency !== base) entryData.baseAmount = Math.round(toBase(v, currency, rates, base) * 10000) / 10000;
     else delete entryData.baseAmount;
@@ -4137,8 +4183,12 @@ function EntryModal({entry, seed, store, base, rates, categoryUsage, onSave, onD
           <label htmlFor="entry-memo" className="text-sm text-gray-500">備注</label>
           <EntrySectionHandle label="備注" drag={drag}/>
         </div>
-        <input id="entry-memo" ref={memoRef} type="text" value={memo} onChange={event=>setMemo(event.target.value)} placeholder="選填"
-          className="entry-memo-input"/>
+        <input id="entry-memo" ref={memoRef} type="text" inputMode="text" defaultValue={memoDraftRef.current}
+          onInput={event=>{memoDraftRef.current=event.currentTarget.value;}}
+          onCompositionEnd={event=>{memoDraftRef.current=event.currentTarget.value;}}
+          onFocus={()=>{if(calcOpen)setCalcOpen(false);}}
+          onClick={event=>event.stopPropagation()}
+          placeholder="選填" className="entry-memo-input"/>
       </>
     );
   };
@@ -4149,7 +4199,7 @@ function EntryModal({entry, seed, store, base, rates, categoryUsage, onSave, onD
       confirmLabel="刪除" danger={true}
       onConfirm={()=>{ setDelConfirm(false); onDelete(entry.id); }}
       onCancel={()=>setDelConfirm(false)}/>
-    <div className={`fixed inset-0 z-40 flex flex-col sheet fullscreen-safe-top entry-glass ${exiting?"sheet-exit":""}`}
+    <div ref={entryModalRef} className={`fixed inset-0 z-40 flex flex-col sheet fullscreen-safe-top entry-glass ${exiting?"sheet-exit":""}`}
       onClick={()=>setCalcOpen(false)}>
       {/* Header */}
       <div className="entry-glass-header">
