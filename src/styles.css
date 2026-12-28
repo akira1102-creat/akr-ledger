@@ -420,3 +420,40 @@ html.dark .entry-glass .currency-other.currency-shortcut-active {background:var(
 
 /* Allow native text selection and keep mobile IME focus independent of card gestures. */
 .entry-memo-input {user-select:text;-webkit-user-select:text;touch-action:manipulation;scroll-margin-bottom:12px;}
+
+/* Mobile displays preserve the glass depth with a baked surface instead of
+   continuously sampling the moving ledger underneath each sticky/fixed layer. */
+@media (max-width: 767px), (hover: none) and (pointer: coarse) {
+  :root {
+    --ledger-glass-chrome: rgba(245,248,253,.96);
+    --ledger-glass-card: rgba(250,251,255,.84);
+    --ledger-glass-sheen: rgba(255,255,255,.78);
+    --ledger-glass-depth: rgba(28,39,58,.11);
+    --ledger-shadow: 0 2px 8px rgba(28,39,58,.055), inset 0 1px 0 rgba(255,255,255,.8);
+  }
+  html.dark {
+    --ledger-glass-chrome: rgba(32,35,46,.96);
+    --ledger-glass-card: rgba(40,43,56,.86);
+    --ledger-glass-sheen: rgba(255,255,255,.09);
+    --ledger-glass-depth: rgba(0,0,0,.24);
+    --ledger-shadow: 0 2px 8px rgba(0,0,0,.14), inset 0 1px 0 rgba(255,255,255,.085);
+  }
+  .ledger-shell {background-attachment:scroll;background-repeat:no-repeat;background-size:100% 100vh,100% 100vh,100% 100%;}
+  .ledger-header,.ledger-dock,.ledger-summary {
+    backdrop-filter:none!important;
+    -webkit-backdrop-filter:none!important;
+    filter:none!important;
+  }
+  .ledger-header {background:linear-gradient(155deg,var(--ledger-glass-sheen),transparent 66%),var(--ledger-glass-chrome);}
+  .ledger-dock {
+    background:linear-gradient(145deg,var(--ledger-glass-sheen),transparent 68%),var(--ledger-glass-chrome)!important;
+    border:1px solid var(--ledger-line)!important;
+    box-shadow:0 4px 14px var(--ledger-glass-depth),inset 0 1px 1px var(--ledger-glass-sheen)!important;
+  }
+  .ledger-summary {
+    background:linear-gradient(145deg,var(--ledger-glass-sheen),transparent 68%),var(--ledger-glass-card)!important;
+    border:1px solid var(--ledger-line)!important;
+    box-shadow:0 4px 14px var(--ledger-glass-depth),inset 0 1px 1px var(--ledger-glass-sheen)!important;
+  }
+  /* End mobile glass performance */
+}

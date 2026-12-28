@@ -42,3 +42,11 @@ test("備注保留原生輸入法草稿並於儲存時讀取實際欄位", () =>
   assert.match(entry, /onCompositionEnd=/);
   assert.match(entry, /visualViewport/);
 });
+
+test("Mobile glass does not continuously re-filter scrolling content", () => {
+  const mobile = css.match(/@media \(max-width: 767px\), \(hover: none\) and \(pointer: coarse\) \{([\s\S]*?)\/\* End mobile glass performance \*\//)?.[1] || "";
+  assert.match(mobile, /\.ledger-shell\s*\{[^}]*background-attachment:\s*scroll/);
+  assert.match(mobile, /\.ledger-header,\s*\.ledger-dock,\s*\.ledger-summary\s*\{[^}]*backdrop-filter:\s*none\s*!important/);
+  assert.match(mobile, /\.ledger-header,\s*\.ledger-dock,\s*\.ledger-summary\s*\{[^}]*-webkit-backdrop-filter:\s*none\s*!important/);
+  assert.match(mobile, /\.ledger-dock\s*\{[^}]*background:[^;]*gradient/);
+});
