@@ -204,3 +204,52 @@ export function getWeeklyInsight(entries = [], {
   }
   return { tone: "warning", current, previous, percent, text: `今週比上週多用 ${percent}%` };
 }
+
+// Build the display from actual entries, not from a capped list of configured
+// categories. Deleted categories and orphaned children must still reconcile.
+export const categoryIdForEntry = entry => entry.category || "__uncategorized__";
+
+export function buildCategorySummary(entries, categories, type, amountFor) {
+  const categoryMap = new Map(categories.map(cat => [cat.id,cat]));
+  const items = new Map();
+  const groups = new Map();
+  let total = 0;
+  for (const entry of entries) {
+    if (entry.type !== type) continue;
+    const id = categoryIdForEntry(entry);
+    const cat = categoryMap.get(id) || {id,name:"未分類",icon:"❓",color:"#94A3B8"};
+    const parent = categoryMap.get(cat.parentId);
+    const group = parent || cat;
+    const value = Number(amountFor(entry));
+    if (!Number.isFinite(value)) continue;
+    total += value;
+    if (!items.has(id)) items.set(id,{id,cat,parent,value:0,groupId:group.id});
+    items.get(id).value += value;
+    if (!groups.has(group.id)) groups.set(group.id,{id:group.id,cat:group,value:0,items:[]});
+    groups.get(group.id).value += value;
+  }
+  const ordered = [...items.values()].filter(d=>d.value>0).sort((a,b)=>b.value-a.value);
+  for (const item of ordered) groups.get(item.groupId).items.push(item);
+  return {total,items:ordered,groups:[...groups.values()].filter(d=>d.value>0).sort((a,b)=>b.value-a.value)};
+}
+
+// A finite fallback avoids hanging when many categories share a color.
+const CATEGORY_CHART_PALETTE = ["#FFB4A2","#9BD1E5","#B5A6F5","#FCD34D","#86EFAC","#FDBA74","#F87171","#FDA4AF","#7DD3FC","#FBBF24","#A7E0A0","#C9A0DC","#F5A6C9","#8BCEC2","#F29E9E","#CBD5E1","#FF7043","#36B7C6"];
+export function assignChartColors(data) {
+  const seen=new Set();
+  let pi=0;
+  return data.map(d=>{
+    let color=d.cat.color || "#94A3B8";
+    while(seen.has(color.toLowerCase())){
+      color=pi<CATEGORY_CHART_PALETTE.length
+        ?CATEGORY_CHART_PALETTE[pi++]
+        :"#"+((0x345678+(pi++ * 2654435761)) & 0xffffff).toString(16).padStart(6,"0");
+    }
+    seen.add(color.toLowerCase());
+    return {...d,cat:{...d.cat,color}};
+  });
+}
+export const categoryPercent = (value,total) => {
+  const percent=total>0?value/total*100:0;
+  return percent>0&&percent<0.5?"<1%":Math.round(percent)+"%";
+};

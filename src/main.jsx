@@ -20,6 +20,10 @@ import { isNative, lightHaptic, prepareNativeShell, setDailyReminder } from "./n
 import { getFirebaseErrorMessage, waitForInitialAuthState, withTimeout } from "./firebaseAsync";
 import {
   buildCategoryUsageFromEntries,
+  buildCategorySummary,
+  categoryIdForEntry,
+  categoryPercent,
+  assignChartColors,
   buildQuickTemplates,
   DEFAULT_ENTRY_SECTION_ORDER,
   DEFAULT_ENTRY_SECTION_VISIBILITY,
@@ -1731,26 +1735,21 @@ function EntryItem({e, cat, base, rates, onEdit, onCopy, onDelete, nd=false}) {
 
 function MiniDonut({topP,topCatMap,total,base,nd}) {
   const [selId,setSelId]=useState(null);
+  useEffect(()=>{if(selId&&!topP.some(c=>c.id===selId))setSelId(null);},[selId,topP]);
   const size=132,r=46,strokeW=18,circ=2*Math.PI*r;
-  const labelR=r+strokeW/2+10;
-  let acc=0,lAcc=0;
-  const segs=topP.map((c,i)=>{
-    const amt=topCatMap[c.id]||0,frac=amt/total;
-    const midAng=((lAcc+frac/2)*360-90)*Math.PI/180;
+  let acc=0;
+  const segs=topP.map(c=>{
+    const frac=(topCatMap[c.id]||0)/total;
     const rot=(acc/total)*360-90;
-    const ringX=size/2+(r+strokeW/2)*Math.cos(midAng);
-    const ringY=size/2+(r+strokeW/2)*Math.sin(midAng);
-    const lx=size/2+labelR*Math.cos(midAng);
-    const ly=size/2+labelR*Math.sin(midAng);
-    acc+=amt; lAcc+=frac;
-    return {c,amt,frac,rot,ringX,ringY,lx,ly,showLabel:i<4};
+    acc+=topCatMap[c.id]||0;
+    return {c,frac,rot};
   });
   const sel=selId?topP.find(c=>c.id===selId):null;
   return (
     <div style={{position:"relative",width:size,height:size,flexShrink:0}}>
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} style={{overflow:"visible"}}>
         <circle cx={size/2} cy={size/2} r={r} fill="none" stroke="#F1F1F4" strokeWidth={strokeW}/>
-        {segs.map(({c,frac,rot,ringX,ringY,lx,ly,showLabel})=>(
+        {segs.map(({c,frac,rot})=>(
           <g key={c.id} style={{cursor:"pointer"}} onClick={()=>setSelId(selId===c.id?null:c.id)}>
             <circle cx={size/2} cy={size/2} r={r} fill="none"
               stroke={c.color} strokeWidth={selId===c.id?strokeW+10:strokeW}
@@ -1758,13 +1757,7 @@ function MiniDonut({topP,topCatMap,total,base,nd}) {
               opacity={selId&&selId!==c.id?0.3:1}
               transform={`rotate(${rot} ${size/2} ${size/2})`}
               style={{transition:"all .15s ease"}}/>
-            {showLabel&&frac>=0.05&&!selId&&lx>=size/2&&(
-              <g>
-                <line x1={ringX} y1={ringY} x2={lx} y2={ly} stroke={c.color} strokeWidth="1" opacity="0.7"/>
-                <text x={lx+2} y={ly} textAnchor="start" dominantBaseline="middle"
-                  fontSize="8" fontWeight="600" fill={c.color}>{c.name}</text>
-              </g>
-            )}
+
           </g>
         ))}
       </svg>
@@ -1772,7 +1765,7 @@ function MiniDonut({topP,topCatMap,total,base,nd}) {
         {sel&&<>
           <div style={{fontSize:9,color:'#888',maxWidth:60,textAlign:"center",overflow:"hidden",whiteSpace:"nowrap",textOverflow:"ellipsis"}}>{sel.icon} {sel.name}</div>
           <div style={{fontSize:13,fontWeight:"bold",color:sel.color}} className="amount-font">{fmt(topCatMap[sel.id]||0,base,nd)}</div>
-          <div style={{fontSize:9,color:'#aaa'}}>{Math.round((topCatMap[sel.id]||0)/total*100)}%</div>
+          <div style={{fontSize:9,color:'#aaa'}}>{categoryPercent(topCatMap[sel.id]||0,total)}</div>
         </>}
       </div>
     </div>
@@ -1823,20 +1816,11 @@ function HomeView({store, rates, base, entries, onEdit, onDelete, onCopy, monthT
   const weekDays = 7;
   const weekBudget = tb > 0 ? (budgetInBalance ? tb + monthTotals.inc : tb) * 7 / daysInMonth : 0;
 
-  const expCatMap = store.categories.expense.reduce((a,c)=>{a[c.id]=c;return a;},{});
   const catMap = useMemo(()=>[...store.categories.expense,...store.categories.income].reduce((a,c)=>{a[c.id]=c;return a;},{}),[store.categories]);
-
-  const topCatMap = useMemo(()=>{
-    const map={};
-    entries.filter(e=>e.type==="expense").forEach(e=>{
-      const cat=expCatMap[e.category]; const topId=cat?.parentId||e.category;
-      map[topId]=(map[topId]||0)+eBase(e,rates,base);
-    });
-    return map;
-  },[entries,rates,base]);
-
-  const topCats = store.categories.expense.filter(c=>!c.parentId&&(topCatMap[c.id]||0)>0)
-    .sort((a,b)=>(topCatMap[b.id]||0)-(topCatMap[a.id]||0)).slice(0,4);
+  const expenseSummary=useMemo(()=>buildCategorySummary(entries,store.categories.expense,"expense",e=>eBase(e,rates,base)),[entries,store.categories.expense,rates,base]);
+  const incomeSummary=useMemo(()=>buildCategorySummary(entries,store.categories.income,"income",e=>eBase(e,rates,base)),[entries,store.categories.income,rates,base]);
+  const expenseItems=useMemo(()=>assignChartColors(expenseSummary.items),[expenseSummary]);
+  const topCatMap=Object.fromEntries(expenseItems.map(d=>[d.id,d.value]));
 
   const groups = useMemo(()=>{
     const map={};
@@ -1887,31 +1871,34 @@ function HomeView({store, rates, base, entries, onEdit, onDelete, onCopy, monthT
               <AnimatedAmount value={fmt(monthTotals.exp,base,nd)} className="ledger-summary-amount amount-font" style={{color:"var(--expense)"}}/>
             </div>
           </div>
-          {(()=>{
-            const total=Object.values(topCatMap).reduce((a,b)=>a+b,0);
-            if(!total) return <div className="ledger-empty-ring">無支出</div>;
-            const topP=store.categories.expense.filter(c=>!c.parentId&&(topCatMap[c.id]||0)>0);
-            return <MiniDonut topP={topP} topCatMap={topCatMap} total={total} base={base} nd={nd}/>;
-          })()}
+          {expenseSummary.total>0
+            ? <MiniDonut topP={expenseItems.map(d=>d.cat)} topCatMap={topCatMap} total={expenseSummary.total} base={base} nd={nd}/>
+            : <div className="ledger-empty-ring">無支出</div>}
         </div>
-        {topCats.length>0&&(
-          <div className="mt-3 grid grid-cols-2 gap-1.5">
-            {topCats.map(c=>{
-              const spent=topCatMap[c.id]||0;
-              const bgt=store.budgets?.[c.id]||0;
-              const over=bgt>0&&spent>bgt;
-              return (
-                <div key={c.id} className={`flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 ${over?"bg-red-50":"bg-gray-50"}`} style={over?{color:'#374151'}:undefined}>
-                  <span className="text-base">{c.icon}</span>
-                  <div className="flex-1 min-w-0">
-                    <div className="text-xs truncate flex items-center gap-1">{c.name}{over&&<span className="text-red-400 text-[9px] font-bold">超支</span>}</div>
-                    <div className={`text-[11px] amount-font ${over?"text-red-500":"text-[color:var(--expense)]"}`}>{fmt(spent,base,nd)}</div>
+        {[["支出",expenseItems,expenseSummary],["收入",incomeSummary.items,incomeSummary]].map(([label,items,summary])=>items.length>0&&(
+          <div key={label} className="mt-3">
+            <div className="text-xs font-medium text-gray-500 mb-1.5">{label}分類 · {items.length} 項</div>
+            <div className="grid grid-cols-2 gap-1.5">
+              {items.map(d=>{
+                const c=d.cat, spent=d.value;
+                const groupTotal=summary.groups.find(g=>g.id===d.groupId)?.value||0;
+                const bgt=label==="支出"?(store.budgets?.[d.groupId]||0):0;
+                const over=bgt>0&&groupTotal>bgt;
+                return (
+                  <div key={c.id} className={`flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 ${over?"bg-red-50":"bg-gray-50"}`} style={over?{color:'#374151'}:undefined}>
+                    <span className="w-2 h-2 rounded-full flex-shrink-0" style={{background:c.color}}/>
+                    <span className="text-base">{c.icon}</span>
+                    <div className="flex-1 min-w-0">
+                      <div className="text-xs break-words">{c.name}{over&&<span className="text-red-400 text-[9px] font-bold"> 超支</span>}</div>
+                      {d.parent&&<div className="text-[10px] text-gray-400 break-words">{d.parent.name}</div>}
+                      <div className={`text-[11px] amount-font ${over?"text-red-500":label==="收入"?"text-[color:var(--income)]":"text-[color:var(--expense)]"}`}>{fmt(spent,base,nd)}</div>
+                    </div>
                   </div>
-                </div>
-              );
-            })}
+                );
+              })}
+            </div>
           </div>
-        )}
+        ))}
       </Glass>
 
     );
@@ -2207,74 +2194,30 @@ function ChartView({store, rates, base, entries, allEntries, viewMonth, onEdit})
     return {rangeLabel:`${yr} 年`, rangeEntries:(allEntries||entries).filter(e=>e.date>=`${yr}-01-01`&&e.date<=`${yr}-12-31`)};
   },[period,viewMonth,allEntries,entries]);
 
-  const expCatMap = store.categories.expense.reduce((a,c)=>{a[c.id]=c;return a;},{});
-  const incCatMap = store.categories.income.reduce((a,c)=>{a[c.id]=c;return a;},{});
+  const expenseSummary=useMemo(()=>buildCategorySummary(rangeEntries,store.categories.expense,"expense",e=>eBase(e,rates,base)),[rangeEntries,store.categories.expense,rates,base]);
+  const incomeSummary=useMemo(()=>buildCategorySummary(rangeEntries,store.categories.income,"income",e=>eBase(e,rates,base)),[rangeEntries,store.categories.income,rates,base]);
+  const expCatMap=Object.fromEntries([...store.categories.expense,...expenseSummary.items.map(d=>d.cat)].map(c=>[c.id,c]));
+  const incCatMap=Object.fromEntries([...store.categories.income,...incomeSummary.items.map(d=>d.cat)].map(c=>[c.id,c]));
   const allCatMap = {...expCatMap,...incCatMap};
-  const parentExpCats = store.categories.expense.filter(c=>!c.parentId);
-  const parentIncCats = store.categories.income.filter(c=>!c.parentId);
+  const parentExpCats = [...store.categories.expense.filter(c=>!c.parentId),...expenseSummary.groups.filter(d=>!store.categories.expense.some(c=>c.id===d.id&&!c.parentId)).map(d=>d.cat)];
+  const expByCat=Object.fromEntries(expenseSummary.groups.map(d=>[d.id,d.value]));
 
-  const expByCat = useMemo(()=>{
-    const map={};
-    rangeEntries.filter(e=>e.type==="expense").forEach(e=>{
-      const cat=expCatMap[e.category]; const topId=cat?.parentId||e.category;
-      map[topId]=(map[topId]||0)+eBase(e,rates,base);
-    });
-    return map;
-  },[rangeEntries,rates,base]);
-
-  const incByCat = useMemo(()=>{
-    const map={};
-    rangeEntries.filter(e=>e.type==="income").forEach(e=>{
-      const cat=incCatMap[e.category]; const topId=cat?.parentId||e.category;
-      map[topId]=(map[topId]||0)+eBase(e,rates,base);
-    });
-    return map;
-  },[rangeEntries,rates,base]);
-
-  // Previous month spending (for trend %, only shown in month view)
-  const prevExpByCat = useMemo(()=>{
-    if(period!=="month") return {};
-    const [y,m]=viewMonth.split("-").map(Number);
-    const pm=m===1?`${y-1}-12`:`${y}-${String(m-1).padStart(2,"0")}`;
-    const map={};
-    (allEntries||[]).filter(e=>e.type==="expense"&&e.date.startsWith(pm)).forEach(e=>{
-      const cat=expCatMap[e.category]; const topId=cat?.parentId||e.category;
-      map[topId]=(map[topId]||0)+eBase(e,rates,base);
-    });
-    return map;
-  },[period,viewMonth,allEntries,expCatMap,rates,base]);
-
-  const totalExp=Object.values(expByCat).reduce((a,b)=>a+b,0);
-  const totalInc=Object.values(incByCat).reduce((a,b)=>a+b,0);
+  const totalExp=expenseSummary.total;
+  const totalInc=incomeSummary.total;
   const netTotal=totalInc-totalExp;
 
-  const pieData=parentExpCats.filter(c=>(expByCat[c.id]||0)>0).map(c=>({id:c.id,value:expByCat[c.id],cat:c})).sort((a,b)=>b.value-a.value);
-
-  const childExpData = useMemo(()=>{
-    if(!selectedCatId) return [];
-    const childMap={};
-    rangeEntries.filter(e=>e.type==="expense").forEach(e=>{
-      const cat=expCatMap[e.category];
-      if((cat?.parentId||e.category)===selectedCatId){
-        const cid=cat?.parentId?e.category:selectedCatId;
-        childMap[cid]=(childMap[cid]||0)+eBase(e,rates,base);
-      }
-    });
-    return store.categories.expense
-      .filter(c=>c.parentId===selectedCatId&&(childMap[c.id]||0)>0)
-      .map(c=>({id:c.id,value:childMap[c.id],cat:c}))
-      .sort((a,b)=>b.value-a.value);
-  },[selectedCatId,rangeEntries,expCatMap,rates,base,store.categories.expense]);
-
+  const pieData=expenseSummary.items;
+  const selectedGroup=expenseSummary.groups.find(d=>d.id===selectedCatId);
+  const childExpData=selectedGroup?.items||[];
   const cardEntries = useMemo(()=>{
     if(!selectedCatId) return [];
+    const ids=new Set(childExpData.map(d=>d.id));
     return rangeEntries.filter(e=>{
       if(e.type!=="expense") return false;
-      const cat=expCatMap[e.category];
-      if(selectedChildId) return e.category===selectedChildId;
-      return (cat?.parentId||e.category)===selectedCatId;
+      const id=categoryIdForEntry(e);
+      return selectedChildId?id===selectedChildId:ids.has(id);
     }).sort((a,b)=>a.date<b.date?1:-1);
-  },[selectedCatId,selectedChildId,rangeEntries,expCatMap]);
+  },[selectedCatId,selectedChildId,rangeEntries,childExpData]);
 
   useEffect(()=>{
     if(selectedChildId) setLayer('chartPanel', ()=>setSelectedChildId(null));
@@ -2288,7 +2231,11 @@ function ChartView({store, rates, base, entries, allEntries, viewMonth, onEdit})
     return ()=>clearLayer('chartSub');
   },[selectedCatId,closeCat]);
 
-  const selectedCat = selectedCatId ? expCatMap[selectedCatId] : null;
+  useEffect(()=>{
+    if(selectedCatId&&!selectedGroup) closeCat();
+    else if(selectedChildId&&!childExpData.some(d=>d.id===selectedChildId)) setSelectedChildId(null);
+  },[selectedCatId,selectedChildId,selectedGroup,childExpData,closeCat]);
+  const selectedCat = selectedCatId ? selectedGroup?.cat : null;
   const totalBudget=store.totalBudget||0;
   const budgetRows=period==="month"
     ?parentExpCats.filter(c=>(store.budgets[c.id]||0)>0).map(c=>({id:c.id,limit:store.budgets[c.id],used:expByCat[c.id]||0,cat:c}))
@@ -2305,13 +2252,18 @@ function ChartView({store, rates, base, entries, allEntries, viewMonth, onEdit})
         {totalExp===0?(
           <div className="py-10 text-center text-gray-400 text-sm">本期暫無支出</div>
         ):(()=>{
-          const inSub=!!(selectedCatId&&childExpData.length>0);
-          const activeData=dedupeColors(inSub?childExpData:pieData);
+          const inSub=!!(selectedCatId&&childExpData.length>1);
+          const activeData=assignChartColors(inSub?childExpData:pieData);
           const activeTotal=inSub?childExpData.reduce((s,d)=>s+d.value,0):totalExp;
-          const activeSelected=inSub?selectedChildId:selectedCatId;
+          const activeSelected=inSub?selectedChildId:(selectedChildId||selectedCatId);
           const handleSelect=inSub
             ?id=>setSelectedChildId(id===selectedChildId?null:id)
-            :id=>{ setSelectedCatId(id===selectedCatId?null:id); setSelectedChildId(null); };
+            :id=>{
+                const item=pieData.find(d=>d.id===id);
+                if(!item||id===activeSelected){closeCat();return;}
+                setSelectedCatId(item.groupId);
+                setSelectedChildId(item.parent||expenseSummary.groups.find(g=>g.id===item.groupId)?.items.length>1?id:null);
+              };
           return (
             <div className="flex flex-col items-center">
               {inSub&&(
@@ -2329,8 +2281,8 @@ function ChartView({store, rates, base, entries, allEntries, viewMonth, onEdit})
                     <button key={d.id} onClick={()=>handleSelect(d.id)}
                       className={`w-full flex items-center gap-2.5 px-2 py-1.5 rounded-xl transition-all ${isActive?"bg-gray-100":""}`}>
                       <div className="w-3 h-3 rounded-full flex-shrink-0" style={{background:d.cat.color}}/>
-                      <span className="text-sm flex-1 text-left text-gray-700">{d.cat.icon} {d.cat.name}</span>
-                      <span className="text-xs text-gray-400 w-8 text-right">{Math.round(d.value/activeTotal*100)}%</span>
+                      <span className="text-sm flex-1 min-w-0 text-left text-gray-700 break-words">{d.cat.icon} {d.cat.name}{d.parent&&!inSub&&<small className="block text-gray-400">{d.parent.name}</small>}</span>
+                      <span className="text-xs text-gray-400 w-8 text-right">{categoryPercent(d.value,activeTotal)}</span>
                       <span className="text-sm amount-font text-gray-800 w-24 text-right">{fmt(d.value,base,nd)}</span>
                     </button>
                   );
@@ -2417,16 +2369,16 @@ function ChartView({store, rates, base, entries, allEntries, viewMonth, onEdit})
               <div className="px-4 py-2.5 flex justify-between text-sm font-semibold">
                 <span>收入</span><span className="amount-font text-[color:var(--income)]">{fmt(totalInc,base,nd)}</span>
               </div>
-              {parentIncCats.filter(c=>(incByCat[c.id]||0)>0).map(c=>(
+              {incomeSummary.items.map(({cat:c,value,parent})=>(
                 <div key={c.id} className="px-4 py-3 flex items-center gap-3">
                   <div className="w-9 h-9 rounded-full grid place-items-center flex-shrink-0 text-lg" style={{background:c.color+"44"}}>{c.icon}</div>
                   <div className="flex-1 text-left">
-                    <div className="text-sm">{c.name}</div>
+                    <div className="text-sm">{c.name}{parent&&<small className="block text-gray-400">{parent.name}</small>}</div>
                     <div className="h-1 bg-gray-100 rounded-full mt-1 overflow-hidden">
-                      <div className="h-full rounded-full" style={{width:Math.round((incByCat[c.id]||0)/totalInc*100)+"%",background:c.color}}></div>
+                      <div className="h-full rounded-full" style={{width:Math.round(value/totalInc*100)+"%",background:c.color}}></div>
                     </div>
                   </div>
-                  <span className="text-sm amount-font text-gray-700">{fmt(incByCat[c.id]||0,base,nd)}</span>
+                  <span className="text-sm amount-font text-gray-700">{fmt(value,base,nd)}</span>
                 </div>
               ))}
             </>}
@@ -2489,43 +2441,20 @@ function ChartView({store, rates, base, entries, allEntries, viewMonth, onEdit})
   );
 }
 
-const CHART_PALETTE = ["#FFB4A2","#9BD1E5","#B5A6F5","#FCD34D","#86EFAC","#FDBA74","#F87171","#FDA4AF","#7DD3FC","#FBBF24","#A7E0A0","#C9A0DC","#F5A6C9","#8BCEC2","#F29E9E","#CBD5E1","#FF7043","#36B7C6"];
-function dedupeColors(data) {
-  const seen = new Set();
-  let pi = 0;
-  return data.map(d => {
-    if (!seen.has(d.cat.color)) { seen.add(d.cat.color); return d; }
-    let c; do { c = CHART_PALETTE[pi++ % CHART_PALETTE.length]; } while (seen.has(c));
-    seen.add(c);
-    return { ...d, cat: { ...d.cat, color: c } };
-  });
-}
-
 function LargeDonut({data, total, base, onSelect, selectedId, nd=false}) {
   const size=200, r=78, strokeW=28, circ=2*Math.PI*r;
   let acc=0;
   const segs=data.map(d=>{
     const frac=d.value/total;
     const rot=(acc/total)*360-90;
-    const midAng=((acc+d.value/2)/total*360-90)*Math.PI/180;
-    const ringR=r+strokeW/2;
-    const lblR=ringR+22;
     acc+=d.value;
-    const lx=size/2+lblR*Math.cos(midAng);
-    const ly=size/2+lblR*Math.sin(midAng);
-    return {d,frac,rot,midAng,
-      dash:`${frac*circ} ${circ}`,
-      ringX:size/2+ringR*Math.cos(midAng),
-      ringY:size/2+ringR*Math.sin(midAng),
-      lx, ly,
-      anchor:lx<size/2?"end":"start",
-    };
+    return {d,rot,dash:`${frac*circ} ${circ}`};
   });
   return (
     <div style={{position:"relative",width:size,height:size,overflow:"visible"}}>
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} style={{overflow:"visible"}}>
         <circle cx={size/2} cy={size/2} r={r} fill="none" stroke="#F1F1F4" strokeWidth={strokeW}/>
-        {segs.map(({d,frac,rot,midAng,dash,ringX,ringY,lx,ly,anchor})=>{
+        {segs.map(({d,rot,dash})=>{
           const isSel=selectedId===d.id;
           return (
             <g key={d.id} style={{cursor:"pointer"}} onClick={()=>onSelect&&onSelect(d.id===selectedId?null:d.id)}>
@@ -2535,13 +2464,7 @@ function LargeDonut({data, total, base, onSelect, selectedId, nd=false}) {
                 opacity={selectedId&&!isSel?0.3:1}
                 transform={`rotate(${rot} ${size/2} ${size/2})`}
                 style={{transition:"all .15s ease"}}/>
-              {frac>=0.05&&!selectedId&&(
-                <g>
-                  <line x1={ringX} y1={ringY} x2={lx} y2={ly} stroke={d.cat.color} strokeWidth="1.5" opacity="0.75"/>
-                  <text x={lx+(anchor==="start"?4:-4)} y={ly} textAnchor={anchor} dominantBaseline="middle"
-                    fontSize="9.5" fontWeight="600" fill={d.cat.color}>{d.cat.icon} {d.cat.name}</text>
-                </g>
-              )}
+
             </g>
           );
         })}
@@ -2552,7 +2475,7 @@ function LargeDonut({data, total, base, onSelect, selectedId, nd=false}) {
           return sel?<>
             <div className="text-[10px] text-gray-500 max-w-[80px] text-center truncate">{sel.cat.icon} {sel.cat.name}</div>
             <div className="text-base font-bold amount-font" style={{color:sel.cat.color}}>{fmt(sel.value,base,nd)}</div>
-            <div className="text-[10px] text-gray-400">{Math.round(sel.value/total*100)}%</div>
+            <div className="text-[10px] text-gray-400">{categoryPercent(sel.value,total)}</div>
           </>:null;
         })():<>
           <div className="text-xs text-gray-400">支出</div>
@@ -2810,7 +2733,7 @@ function OtherView({store, setStore}) {
     }
   };
   const aboutRows = [
-    ["版本","v2.4.29",false],
+    ["版本","v2.4.30",false],
     ["製作者","AKiRa",true],
     ["技術","React · Capacitor",false],
     ["支援幣種","MOP · HKD · CNY · JPY · TWD",false],
