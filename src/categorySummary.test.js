@@ -16,6 +16,8 @@ test("all used actual categories including tiny, child and missing categories re
   assert.equal(typeof categorySummary.buildCategorySummary,"function");
   const s=categorySummary.buildCategorySummary(entries,cats,"expense",amountFor);
   assert.equal(s.items.length,9);
+  assert.equal(s.groups.length,8);
+  assert.ok(!s.groups.some(g=>g.id==="child"||g.id==="unused"));
   assert.equal(s.total,495);
   assert.equal(s.items.find(d=>d.id==="child").value,2);
   assert.equal(s.items.find(d=>d.id==="child").parent.name,"分類0");
@@ -30,8 +32,12 @@ test("home and chart use the complete breakdown rather than truncating categorie
   const src=readFileSync(new URL("./main.jsx",import.meta.url),"utf8");
   const home=src.slice(src.indexOf("function HomeView("),src.indexOf("function CalendarView("));
   assert.doesNotMatch(home,/\.slice\(0,4\)/);
-  assert.match(home,/expenseSummary\.items/);
-  assert.match(src,/const pieData=expenseSummary\.items/);
+  assert.match(home,/assignChartColors\(expenseSummary\.groups\)/);
+  assert.match(home,/incomeSummary\.groups/);
+  assert.doesNotMatch(home,/expenseSummary\.items|incomeSummary\.items/);
+  assert.match(src,/const pieData=expenseSummary\.groups/);
+  assert.match(src,/incomeSummary\.groups\.map/);
+  assert.match(src,/childExpData=selectedGroup\?\.items/);
 });
 test("color assignment terminates and provides a color even beyond the palette",()=>{
   assert.equal(typeof categorySummary.assignChartColors,"function");

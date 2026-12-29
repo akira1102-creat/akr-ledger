@@ -1819,7 +1819,7 @@ function HomeView({store, rates, base, entries, onEdit, onDelete, onCopy, monthT
   const catMap = useMemo(()=>[...store.categories.expense,...store.categories.income].reduce((a,c)=>{a[c.id]=c;return a;},{}),[store.categories]);
   const expenseSummary=useMemo(()=>buildCategorySummary(entries,store.categories.expense,"expense",e=>eBase(e,rates,base)),[entries,store.categories.expense,rates,base]);
   const incomeSummary=useMemo(()=>buildCategorySummary(entries,store.categories.income,"income",e=>eBase(e,rates,base)),[entries,store.categories.income,rates,base]);
-  const expenseItems=useMemo(()=>assignChartColors(expenseSummary.items),[expenseSummary]);
+  const expenseItems=useMemo(()=>assignChartColors(expenseSummary.groups),[expenseSummary]);
   const topCatMap=Object.fromEntries(expenseItems.map(d=>[d.id,d.value]));
 
   const groups = useMemo(()=>{
@@ -1875,22 +1875,20 @@ function HomeView({store, rates, base, entries, onEdit, onDelete, onCopy, monthT
             ? <MiniDonut topP={expenseItems.map(d=>d.cat)} topCatMap={topCatMap} total={expenseSummary.total} base={base} nd={nd}/>
             : <div className="ledger-empty-ring">無支出</div>}
         </div>
-        {[["支出",expenseItems,expenseSummary],["收入",incomeSummary.items,incomeSummary]].map(([label,items,summary])=>items.length>0&&(
+        {[["支出",expenseItems],["收入",incomeSummary.groups]].map(([label,items])=>items.length>0&&(
           <div key={label} className="mt-3">
             <div className="text-xs font-medium text-gray-500 mb-1.5">{label}分類 · {items.length} 項</div>
             <div className="grid grid-cols-2 gap-1.5">
               {items.map(d=>{
                 const c=d.cat, spent=d.value;
-                const groupTotal=summary.groups.find(g=>g.id===d.groupId)?.value||0;
-                const bgt=label==="支出"?(store.budgets?.[d.groupId]||0):0;
-                const over=bgt>0&&groupTotal>bgt;
+                const bgt=label==="支出"?(store.budgets?.[d.id]||0):0;
+                const over=bgt>0&&spent>bgt;
                 return (
                   <div key={c.id} className={`flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 ${over?"bg-red-50":"bg-gray-50"}`} style={over?{color:'#374151'}:undefined}>
                     <span className="w-2 h-2 rounded-full flex-shrink-0" style={{background:c.color}}/>
                     <span className="text-base">{c.icon}</span>
                     <div className="flex-1 min-w-0">
                       <div className="text-xs break-words">{c.name}{over&&<span className="text-red-400 text-[9px] font-bold"> 超支</span>}</div>
-                      {d.parent&&<div className="text-[10px] text-gray-400 break-words">{d.parent.name}</div>}
                       <div className={`text-[11px] amount-font ${over?"text-red-500":label==="收入"?"text-[color:var(--income)]":"text-[color:var(--expense)]"}`}>{fmt(spent,base,nd)}</div>
                     </div>
                   </div>
@@ -2206,7 +2204,7 @@ function ChartView({store, rates, base, entries, allEntries, viewMonth, onEdit})
   const totalInc=incomeSummary.total;
   const netTotal=totalInc-totalExp;
 
-  const pieData=expenseSummary.items;
+  const pieData=expenseSummary.groups;
   const selectedGroup=expenseSummary.groups.find(d=>d.id===selectedCatId);
   const childExpData=selectedGroup?.items||[];
   const cardEntries = useMemo(()=>{
@@ -2252,17 +2250,16 @@ function ChartView({store, rates, base, entries, allEntries, viewMonth, onEdit})
         {totalExp===0?(
           <div className="py-10 text-center text-gray-400 text-sm">本期暫無支出</div>
         ):(()=>{
-          const inSub=!!(selectedCatId&&childExpData.length>1);
+          const inSub=!!(selectedCatId&&childExpData.some(d=>d.id!==selectedCatId));
           const activeData=assignChartColors(inSub?childExpData:pieData);
           const activeTotal=inSub?childExpData.reduce((s,d)=>s+d.value,0):totalExp;
-          const activeSelected=inSub?selectedChildId:(selectedChildId||selectedCatId);
+          const activeSelected=inSub?selectedChildId:selectedCatId;
           const handleSelect=inSub
             ?id=>setSelectedChildId(id===selectedChildId?null:id)
             :id=>{
-                const item=pieData.find(d=>d.id===id);
-                if(!item||id===activeSelected){closeCat();return;}
-                setSelectedCatId(item.groupId);
-                setSelectedChildId(item.parent||expenseSummary.groups.find(g=>g.id===item.groupId)?.items.length>1?id:null);
+                if(!id||id===activeSelected){closeCat();return;}
+                setSelectedCatId(id);
+                setSelectedChildId(null);
               };
           return (
             <div className="flex flex-col items-center">
@@ -2281,7 +2278,7 @@ function ChartView({store, rates, base, entries, allEntries, viewMonth, onEdit})
                     <button key={d.id} onClick={()=>handleSelect(d.id)}
                       className={`w-full flex items-center gap-2.5 px-2 py-1.5 rounded-xl transition-all ${isActive?"bg-gray-100":""}`}>
                       <div className="w-3 h-3 rounded-full flex-shrink-0" style={{background:d.cat.color}}/>
-                      <span className="text-sm flex-1 min-w-0 text-left text-gray-700 break-words">{d.cat.icon} {d.cat.name}{d.parent&&!inSub&&<small className="block text-gray-400">{d.parent.name}</small>}</span>
+                      <span className="text-sm flex-1 min-w-0 text-left text-gray-700 break-words">{d.cat.icon} {d.cat.name}</span>
                       <span className="text-xs text-gray-400 w-8 text-right">{categoryPercent(d.value,activeTotal)}</span>
                       <span className="text-sm amount-font text-gray-800 w-24 text-right">{fmt(d.value,base,nd)}</span>
                     </button>
@@ -2369,11 +2366,11 @@ function ChartView({store, rates, base, entries, allEntries, viewMonth, onEdit})
               <div className="px-4 py-2.5 flex justify-between text-sm font-semibold">
                 <span>收入</span><span className="amount-font text-[color:var(--income)]">{fmt(totalInc,base,nd)}</span>
               </div>
-              {incomeSummary.items.map(({cat:c,value,parent})=>(
+              {incomeSummary.groups.map(({cat:c,value})=>(
                 <div key={c.id} className="px-4 py-3 flex items-center gap-3">
                   <div className="w-9 h-9 rounded-full grid place-items-center flex-shrink-0 text-lg" style={{background:c.color+"44"}}>{c.icon}</div>
                   <div className="flex-1 text-left">
-                    <div className="text-sm">{c.name}{parent&&<small className="block text-gray-400">{parent.name}</small>}</div>
+                    <div className="text-sm">{c.name}</div>
                     <div className="h-1 bg-gray-100 rounded-full mt-1 overflow-hidden">
                       <div className="h-full rounded-full" style={{width:Math.round(value/totalInc*100)+"%",background:c.color}}></div>
                     </div>
@@ -2429,7 +2426,7 @@ function ChartView({store, rates, base, entries, allEntries, viewMonth, onEdit})
         <div className="text-sm text-gray-500 font-medium">{rangeLabel}</div>
         <div className="bg-white rounded-xl shadow-sm p-0.5 flex text-xs">
           {[["week","本週"],["month","本月"],["year","本年"]].map(([k,l])=>(
-            <button key={k} onClick={()=>{setPeriod(k);setSelectedCatId(null);}}
+            <button key={k} onClick={()=>{setPeriod(k);closeCat();}}
               className={`px-3 py-1.5 rounded-lg ${period===k?"text-white font-semibold":"text-gray-500"}`}
               style={{background:period===k?"var(--brand)":"transparent"}}>{l}</button>
           ))}
@@ -2733,7 +2730,7 @@ function OtherView({store, setStore}) {
     }
   };
   const aboutRows = [
-    ["版本","v2.4.30",false],
+    ["版本","v2.4.31",false],
     ["製作者","AKiRa",true],
     ["技術","React · Capacitor",false],
     ["支援幣種","MOP · HKD · CNY · JPY · TWD",false],
